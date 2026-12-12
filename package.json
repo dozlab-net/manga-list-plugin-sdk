@@ -35,7 +35,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dcostaz/manga-list-plugin-sdk.git"
+    "url": "git+https://github.com/dozlab-net/manga-list-plugin-sdk.git"
   },
   "dependencies": {},
   "devDependencies": {
