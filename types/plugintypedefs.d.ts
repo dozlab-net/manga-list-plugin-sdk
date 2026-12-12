@@ -1,11 +1,6 @@
 /**
- * Type definitions for manga-list plugin packages, contract 4.5.0
- * (docs/plugins/host-capability-contract.md in the host repo; §2.6 defines the result shapes).
- *
- * Moved from manga-list-plugin-template/types/plugintypedefs.d.ts by Plan-2026Q4-tracker-plugin-standardization
- * Phase 1.6b and brought to the contract: the nine §2.6 shapes added, `getStatus` a Promise, `linkState`
- * removed from PluginLiveData and PluginCardSummary (A4), A1/A10/A12/A13 applied, the 3.x-only shapes
- * (PluginSubscribeContext, PluginProgressDTO, the init factories) dropped. From here this file is normative.
+ * Type definitions for Manga List plugin packages, contract 4.5.0 (§2.6 defines the result shapes).
+ * This file is normative.
  */
 
 // ---------------------------------------------------------------------------

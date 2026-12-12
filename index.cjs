@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * @manga-list/plugin-sdk — the plugin side of the host capability contract
- * (docs/plugins/host-capability-contract.md in the host repo). The SDK's version is the contract version.
+ * @manga-list/plugin-sdk — the plugin side of the Manga List host capability contract.
+ * The SDK's version is the contract version.
  */
 
 const contract = require('./src/contract.cjs');

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The contract's constants, in one place: docs/plugins/host-capability-contract.md (4.10.1).
+ * The contract's constants, in one place (contract 4.10.1).
  *
  * The SDK's version IS the contract version (§1 header): a plugin's manifest names the SDK version it was
  * built against in `pluginContractVersion`, and the host compares majors and refuses a newer minor.

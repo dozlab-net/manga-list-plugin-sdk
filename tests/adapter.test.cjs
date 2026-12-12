@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The definition's adapter parts (adapter plan Phase 1; contract 4.1.0, A17–A25): one definition for every
+ * The definition's adapter parts (contract 4.1.0, A17–A25): one definition for every
  * plugin type, the path grant per call, `filterable`, the own-data reads, the transitional read, and the
  * runner's adapter cases.
  */

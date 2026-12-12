@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The token cache (standardization plan Phase 1.4): in memory, per WrapperClass instance, keyed by the
+ * The token cache: in memory, per WrapperClass instance, keyed by the
  * call's `identity` (the slot presented) and the token's name. Never written to `context.cache`: a token
  * is the plugin's own operational state, never stored by the host (contract §2 `credential` row).
  *

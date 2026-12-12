@@ -123,7 +123,7 @@ export interface PluginDefinition {
 
 export type TrackerDefinition = PluginDefinition;
 
-/** One definition for every plugin type (Decision 5); the two named forms are aliases. */
+/** One definition for every plugin type; the two named forms are aliases. */
 export function definePlugin(definition: PluginDefinition): Readonly<PluginModuleDescriptor>;
 export function defineTrackerPlugin(definition: PluginDefinition): Readonly<PluginModuleDescriptor>;
 export function defineAdapterPlugin(definition: PluginDefinition): Readonly<PluginModuleDescriptor>;

@@ -1,9 +1,9 @@
 'use strict';
 
 /**
- * The SDK's HTTP discipline (standardization plan Phase 1.3), built per WrapperClass instance over the
+ * The SDK's HTTP discipline, built per WrapperClass instance over the
  * axios instance the host injects as `context.http`, and bound per call to that call's credential,
- * identity, scope and signal. It reads exactly Decision 5's SDK-read settings:
+ * identity, scope and signal. It reads exactly these settings:
  *
  *   connection.timeout.{connect,request,search}          per-request timeout; connect as the socket bound
  *   connection.pool.{keepAlive,maxSockets,maxFreeSockets} the instance's keep-alive agents

@@ -1,15 +1,13 @@
 'use strict';
 
 /**
- * @manga-list/plugin-sdk/testing — the contract's executable form
- * (Plan-2026Q4-tracker-plugin-standardization, Phases 1.7 and 2).
+ * @manga-list/plugin-sdk/testing — the contract's executable form.
  *
  * The unit under test is a loaded WrapperClass behind the contract boundary, built by definePlugin()
  * or by hand. Two construction shapes: `harness: '4.0'` (the contract's init) and `harness: '3.x'` (what the
  * pre-4.0 wrappers expect: an HTTP client factory, and `setCredentials` before each call, the call context
  * still appended). Each case has a kind — structure, shape, behaviour, harness — and, where it encodes one,
- * the analysis finding it reproduces (docs/Analysis-2026Q4-tracker-plugin-layers.md), so a red run reads
- * against Part IV and Appendix A.
+ * the finding it reproduces (the F-numbered ids), so a red run names what it caught.
  */
 
 const path = require('path');
@@ -601,7 +599,7 @@ async function runConformance(options) {
         .filter((w) => w.scope && !w.key.includes(w.scope))
         .map((w) => `cache key '${w.key}' was written for scope '${w.scope}' but does not name it`));
 
-    // ── file-path, filter, own reads (adapter plan, A19–A25) ──────────────────
+    // ── file-path, filter, own reads (A19–A25) ──────────────────
     if (filePath) {
         const first = [...needed.keys()].find((m) => m !== 'testCredentials');
         if (first) {

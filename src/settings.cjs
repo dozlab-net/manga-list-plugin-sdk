@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The generic SettingsClass (standardization plan Phase 1.1; contract §1.4): no plugin writes a settings
+ * The generic SettingsClass (contract §1.4): no plugin writes a settings
  * class again. It serves the plugin's settings document `{ metadata, schema, settings }` to the host:
  * `getAll()` (the resolved values the host path-expands into `serviceSettings`), `getMetadata()`,
  * `getSchema()` and `componentName` (what the Settings UI reads).

@@ -1,10 +1,10 @@
 'use strict';
 
 /**
- * The cache wrapper over the host's `context.cache` (standardization plan Phase 1.6): content is keyed by
+ * The cache wrapper over the host's `context.cache`: content is keyed by
  * the plugin and the call's `scope` — the acting user for a user-side offer (even when the call rides the
  * shared system credential), `system` for a system-side one — so a user's content never sits under a key
- * that does not name that user (concepts, Caching). A token never goes here (the token cache does).
+ * that does not name that user. A token never goes here (the token cache does).
  *
  * The host's adapter may be null (caching disabled): every read is then a miss and every write a no-op,
  * never an error.

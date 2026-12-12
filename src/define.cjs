@@ -2,12 +2,12 @@
 
 /**
  * definePlugin(definition) → the loader's descriptor { pluginName, displayName, WrapperClass,
- * SettingsClass } (contract §1.4; standardization plan Phase 1.1–1.2; adapter plan Phase 1).
+ * SettingsClass } (contract §1.4).
  *
  * A plugin ships a definition — its manifest, its settings document, its auth strategy, a client factory
  * and one binding per contract METHOD its declarations need — and the facade is generated from it, so
- * a plugin cannot expose a method the contract does not name. One definition for every plugin type
- * (adapter plan Decision 5): what must be bound follows the manifest — the access offer, each operation
+ * a plugin cannot expose a method the contract does not name. One definition for every plugin type:
+ * what must be bound follows the manifest — the access offer, each operation
  * offer, `filterable`, a `workspace.entry` block. Every generated method pops the trailing callContext
  * { credential, identity, scope, signal }, builds a per-call view, and retains nothing after the call. A
  * `file-path` plugin's credential is its path grant (A19): `view.paths`, never its settings. All state
@@ -531,7 +531,7 @@ function definePlugin(definition) {
     });
 }
 
-/** One definition for every plugin type (adapter plan Decision 5); both names are aliases of it. */
+/** One definition for every plugin type ; both names are aliases of it. */
 const defineTrackerPlugin = definePlugin;
 const defineAdapterPlugin = definePlugin;
 
