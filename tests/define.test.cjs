@@ -25,6 +25,26 @@ function minimalDefinition(overrides = {}) {
     };
 }
 
+test('A48 (4.11.0): init takes the host\'s read-only apiSettings when serviceSettings is missing, and ignores it otherwise', async () => {
+    /** @type {Record<string, unknown>[]} */
+    const seen = [];
+    const d = defineTrackerPlugin(minimalDefinition({ createClient: (/** @type {any} */ deps) => { seen.push(deps.settings); return () => ({}); } }));
+    const values = { 'api.baseUrl': 'https://example.test', 'request.timeout': 5000 };
+    /** @type {import('../types/plugincontexttypedefs').PluginApiSettings} */
+    const apiSettings = Object.freeze({
+        componentName: 'MiniAPI',
+        getAll: () => ({ ...values }),
+        get: (/** @type {string} */ key) => values[/** @type {keyof typeof values} */ (key)],
+        getSetting: (/** @type {string} */ key) => values[/** @type {keyof typeof values} */ (key)],
+        getMetadata: () => ({ componentName: 'MiniAPI' }),
+        getSchema: () => ({}),
+    });
+    await d.WrapperClass.init({ context: createStubContext(), apiSettings });
+    await d.WrapperClass.init({ context: createStubContext(), apiSettings, serviceSettings: { 'request.timeout': 9000 } });
+    assert.deepEqual(seen, [values, { 'request.timeout': 9000 }]);
+    assert.notStrictEqual(seen[0], values, 'a copy, never the host\'s object');
+});
+
 async function instanceOf(descriptor = fixture.descriptor, handler = fixture.sourceHandler) {
     const axios = createStubAxios(handler);
     const instance = await descriptor.WrapperClass.init({ context: createStubContext({ axios }) });
