@@ -27,6 +27,7 @@ const {
     CAPABILITY_FILE_PATH,
     CAPABILITY_SUBSCRIBE_ADD,
     CAPABILITY_SUBSCRIBE_REMOVE,
+    CAPABILITY_WATCH_ENTRY,
     CAPABILITY_WATCH_LIST,
 } = require('./contract.cjs');
 const { PluginError, isPluginError, toPluginError, HOST_CONTRACT_VIOLATION } = require('./errors.cjs');
@@ -161,14 +162,18 @@ function definePlugin(definition) {
     if (capabilities.includes(CAPABILITY_SUBSCRIBE_ADD) && !capabilities.includes(CAPABILITY_SUBSCRIBE_REMOVE)) {
         throw fail(`a plugin declaring '${CAPABILITY_SUBSCRIBE_ADD}' declares '${CAPABILITY_SUBSCRIBE_REMOVE}' (A29)`);
     }
-    // A28: whether the system's list is the source's whole holding; absent is false.
+    // A28: whether the system's list is the source's whole holding. A50: whether the live read reports the latest
+    // chapter. Absent is false for both.
     if (manifest.watchOptions !== undefined) {
         const watchOptions = manifest.watchOptions;
-        if (!watchOptions || typeof watchOptions !== 'object' || ('wholeHolding' in watchOptions && typeof watchOptions.wholeHolding !== 'boolean')) {
-            throw fail(`watchOptions is { wholeHolding?: boolean } (§1.4, A28)`);
+        if (!watchOptions || typeof watchOptions !== 'object' || ['wholeHolding', 'latestChapter'].some((k) => k in watchOptions && typeof watchOptions[k] !== 'boolean')) {
+            throw fail(`watchOptions is { wholeHolding?: boolean, latestChapter?: boolean } (§1.4, A28, A50)`);
         }
         if (watchOptions.wholeHolding === true && !capabilities.includes(CAPABILITY_WATCH_LIST)) {
             throw fail(`watchOptions.wholeHolding describes the '${CAPABILITY_WATCH_LIST}' read, which this plugin does not declare (A28)`);
+        }
+        if (watchOptions.latestChapter === true && !capabilities.includes(CAPABILITY_WATCH_ENTRY)) {
+            throw fail(`watchOptions.latestChapter describes the '${CAPABILITY_WATCH_ENTRY}' read, which this plugin does not declare (A50)`);
         }
     }
     const filterSchema = manifest.filterSchema && typeof manifest.filterSchema === 'object' ? manifest.filterSchema : null;

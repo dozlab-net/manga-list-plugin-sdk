@@ -29,6 +29,7 @@ test('the throwaway definition, every tracker offer bound, passes every case wit
         'status.subscribe-refuses-a-host-status',
         'F3.getReadingList-without-a-credential-is-rejected',
         'perEntry.unsubscribe-never-throws-for-the-batch',
+        'A51.queryLive-asks-the-source-each-time',
         'unsubscribe.is-idempotent',
         'F11.no-identity-leaks-across-calls',
         'F11.cache-keys-name-the-scope',
@@ -103,6 +104,25 @@ test('a class whose init throws is one harness failure, and nothing else runs', 
     class Broken { static async init() { throw new Error('needs a factory'); } }
     const report = await runConformance({ WrapperClass: Broken, manifest: { pluginName: 'b', capabilities: ['search.query'] } });
     assert.deepEqual(report.failed.map((f) => [f.id, f.kind]), [['F12.search.query.has-search', 'structure'], ['harness.init', 'harness']]);
+});
+
+/** A watch.entry plugin whose live read answers from a kept copy, and says no latest chapter though it declares one. */
+class Stale {
+    static async init(/** @type {any} */ options) { const s = new Stale(); s.http = options.context.http; return s; }
+    async initialize() { return { status: 'ok' }; }
+    async getStatus() { return { status: 'ok' }; }
+    /** @param {string} id @param {unknown} ctx */
+    async queryLive(id, ctx) {
+        if (!ctx) throw new PluginError('host_contract_violation', 'no callContext');
+        this.kept = this.kept || await this.http.get(`https://source.invalid/${id}`);
+        return { status: 'ok', data: { pluginEntryId: id, fetchedAt: '2026-12-28T00:00:00Z', sections: [] } };
+    }
+}
+
+test('A50, A51: a declared latest chapter left out, and a live read answered from the cache, each fail their case', async () => {
+    const report = await runConformance({ WrapperClass: Stale, manifest: { pluginName: 'stale', pluginContractVersion: '4.12.0', capabilities: ['watch.entry'], watchOptions: { latestChapter: true } } });
+    assert.deepEqual(failedIds(report).sort(), ['A51.queryLive-asks-the-source-each-time', 'result.queryLive']);
+    assert.match(String(report.failed.find((f) => f.id === 'result.queryLive')?.problems[0]), /'latestChapter' is missing \(A50/);
 });
 
 /**

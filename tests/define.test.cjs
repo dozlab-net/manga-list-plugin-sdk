@@ -291,3 +291,16 @@ test('watchOptions.wholeHolding is a boolean, and only for a watch.list plugin (
     assert.throws(withOptions(null), /wholeHolding\?: boolean/);
     assert.throws(withOptions({ wholeHolding: true }, ['credential', 'search.query', 'sync.list']), /does not declare/);
 });
+
+test('watchOptions.latestChapter is a boolean, and only for a watch.entry plugin (A50)', () => {
+    const withOptions = (/** @type {any} */ watchOptions, /** @type {string[]} */ capabilities = ['credential', 'watch.entry']) => {
+        const def = minimalDefinition();
+        def.manifest = { ...def.manifest, capabilities, watchOptions };
+        /** @type {any} */ (def).methods = { queryLive: async () => ({ status: 'not_found' }) };
+        return () => defineTrackerPlugin(/** @type {any} */ (def));
+    };
+    assert.doesNotThrow(withOptions({ latestChapter: true }));
+    assert.doesNotThrow(withOptions({ latestChapter: false }));
+    assert.throws(withOptions({ latestChapter: 1 }), /latestChapter\?: boolean/);
+    assert.throws(withOptions({ latestChapter: true }, ['credential']), /does not declare \(A50\)/);
+});

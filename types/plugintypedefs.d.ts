@@ -84,8 +84,11 @@ export interface PluginManifest {
   filterSchema?: Record<string, PluginFilterField>;
   filterPresets?: Array<{ id: string; label: string; fields: Record<string, unknown> }>;
   workspace?: { entry?: string; [key: string]: unknown };
-  /** A `watch.list` plugin: `wholeHolding` true where the system's list is the source's whole holding (§1.4, A28). */
-  watchOptions?: { wholeHolding?: boolean };
+  /**
+   * `wholeHolding` (a `watch.list` plugin): true where the system's list is the source's whole holding (§1.4, A28).
+   * `latestChapter` (a `watch.entry` plugin): true where the live read reports the latest chapter (§1.4, A50).
+   */
+  watchOptions?: { wholeHolding?: boolean; latestChapter?: boolean };
 }
 
 export interface PluginFilePathField {
@@ -476,8 +479,15 @@ export interface PluginLiveData {
   pluginEntryId: string;
   displayTitle?: string;
   statusLabel?: string;
+  /** When the source answered. The live read asks the source, never the plugin's cache (§2, A51). */
   fetchedAt: string;
   sections: PluginLiveSection[];
+  /**
+   * The latest chapter: the highest chapter released at the source, a decimal kept, or null where the source doesn't
+   * say. A count of chapters is not one. Present where the manifest declares `watchOptions.latestChapter`, absent
+   * otherwise (§2.6, A50).
+   */
+  latestChapter?: number | null;
 }
 
 export type PluginLiveQueryResult =
@@ -489,6 +499,7 @@ export type PluginLiveQueryResult =
 export interface PluginCardSummary {
   label: string | null;
   status: string | null;
+  /** The latest chapter as `PluginLiveData` defines it (A50), or null where this read doesn't say it. */
   latestChapter: number | null;
   lastUpdated: string | null;
 }
