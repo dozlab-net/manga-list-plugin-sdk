@@ -8,25 +8,54 @@
  */
 
 const { PLUGIN_ERROR_CODES } = require('./errors.cjs');
-const { ALT_TITLES_CONTRACT_VERSION, SERIES_STATUSES, CONTENT_RATINGS, DISPLAY_TITLE_KINDS } = require('./contract.cjs');
+const { ALT_TITLES_CONTRACT_VERSION, LATEST_CHAPTER_CONTRACT_VERSION, SERIES_STATUSES, CONTENT_RATINGS, DISPLAY_TITLE_KINDS } = require('./contract.cjs');
 
-/** @typedef {{ manifest?: { syncOptions?: any, pluginContractVersion?: string } | null, inputIds?: string[] | null }} ValidateOptions */
+/** @typedef {{ manifest?: { syncOptions?: any, watchOptions?: { latestChapter?: boolean }, pluginContractVersion?: string } | null, inputIds?: string[] | null }} ValidateOptions */
 
 /**
- * Whether the manifest's contract version requires `altTitles` on a list entry (A30). With no manifest, the
- * current contract's rule.
+ * Whether the package was built for contract `minimum` or later. With no manifest, the current contract's rule.
  * @param {ValidateOptions} options
+ * @param {string} minimum
  * @returns {boolean}
  */
-function altTitlesRequired(options) {
+function builtFor(options, minimum) {
     const version = options && options.manifest ? options.manifest.pluginContractVersion : undefined;
     if (typeof version !== 'string' || !version) return true;
     const a = version.split('.').map((n) => Number.parseInt(n, 10) || 0);
-    const b = ALT_TITLES_CONTRACT_VERSION.split('.').map((n) => Number.parseInt(n, 10) || 0);
+    const b = minimum.split('.').map((n) => Number.parseInt(n, 10) || 0);
     for (let i = 0; i < 3; i += 1) {
         if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
     }
     return true;
+}
+
+/**
+ * Whether the manifest's contract version requires `altTitles` on a list entry (A30).
+ * @param {ValidateOptions} options
+ * @returns {boolean}
+ */
+function altTitlesRequired(options) {
+    return builtFor(options, ALT_TITLES_CONTRACT_VERSION);
+}
+
+/**
+ * A50: a latest chapter is a finite number not below 0, or null, and only a plugin that declares
+ * `watchOptions.latestChapter` answers one. Which plugin declares it is known only with the manifest.
+ * @param {Record<string, unknown>} obj
+ * @param {ValidateOptions} options
+ * @param {string} where
+ * @param {string[]} problems
+ */
+function latestChapterValue(obj, options, where, problems) {
+    const value = obj.latestChapter;
+    if (value === undefined || value === null || !builtFor(options, LATEST_CHAPTER_CONTRACT_VERSION)) return;
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+        problems.push(`${where}: 'latestChapter' must be a finite number not below 0, or null (A50)`);
+        return;
+    }
+    if (options && options.manifest && !(options.manifest.watchOptions && options.manifest.watchOptions.latestChapter === true)) {
+        problems.push(`${where}: 'latestChapter' is answered only by a plugin declaring watchOptions.latestChapter (A50)`);
+    }
 }
 
 /**
@@ -584,7 +613,7 @@ const VALIDATORS = {
         return perEntryArray(result, 'unsubscribe', options, () => {});
     },
 
-    queryLive(result) {
+    queryLive(result, options) {
         if (!isRecord(result)) {
             return ['queryLive: must return a PluginLiveQueryResult object'];
         }
@@ -607,6 +636,11 @@ const VALIDATORS = {
             if ('linkState' in data) {
                 problems.push(`queryLive.data: 'linkState' left the contract (A4): the host derives link state`);
             }
+            const watch = options && options.manifest ? options.manifest.watchOptions : undefined;
+            if (watch && watch.latestChapter === true && data.latestChapter === undefined) {
+                problems.push(`queryLive.data: 'latestChapter' is missing (A50: a plugin declaring it answers a number, or null where the source doesn't say)`);
+            }
+            latestChapterValue(data, options, 'queryLive.data', problems);
         }
         if (result.status === 'error' && typeof result.retryable !== 'boolean') {
             problems.push(`queryLive: the error arm carries 'retryable'`);
@@ -624,6 +658,7 @@ const VALIDATORS = {
             nullableField(summary, 'label', 'string', `${where}.summary`, problems);
             nullableField(summary, 'status', 'string', `${where}.summary`, problems);
             nullableField(summary, 'latestChapter', 'number', `${where}.summary`, problems);
+            if (typeof summary.latestChapter === 'number') latestChapterValue(summary, options, `${where}.summary`, problems);
             nullableField(summary, 'lastUpdated', 'string', `${where}.summary`, problems);
             if ('linkState' in summary) {
                 problems.push(`${where}.summary: 'linkState' left the contract (A4): a plugin never reports link state`);

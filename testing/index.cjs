@@ -465,7 +465,10 @@ async function runConformance(options) {
             if (method === 'queryFilter' && result && /** @type {any} */ (result).applicable === false) {
                 return [`queryFilter: the default spec names a filterSchema field, yet the answer is not applicable`];
             }
-            return validateResult(method, result, { manifest: manifest.syncOptions && manifest.syncOptions.statusVocabulary && manifest.syncOptions.statusVocabulary.pull ? manifest : null, inputIds: inputIdsOf(args) });
+            // The two watching reads are judged by what the manifest declares (A50), whatever its vocabulary.
+            const judged = method === 'queryLive' || method === 'summarizeEntries'
+                || (manifest.syncOptions && manifest.syncOptions.statusVocabulary && manifest.syncOptions.statusVocabulary.pull);
+            return validateResult(method, result, { manifest: judged ? /** @type {any} */ (manifest) : null, inputIds: inputIdsOf(args) });
         });
         await check(`callContext.${method}-refuses-a-call-without-one`, 'shape', undefined, async () => {
             try {
@@ -550,6 +553,16 @@ async function runConformance(options) {
             } finally {
                 axios.setHandler(original);
             }
+        });
+    }
+    // A live read answers what the source says now: asked again under the same scope, it asks the source again.
+    if (needed.has('queryLive') && !filePath) {
+        await check('A51.queryLive-asks-the-source-each-time', 'behaviour', 'A51', async () => {
+            const args = inputs.queryLive || [];
+            await invoke('queryLive', args, makeContext());
+            const before = axios.calls.length;
+            await invoke('queryLive', args, makeContext());
+            return axios.calls.length > before ? [] : ['a second live read made no source call: it was answered from the plugin\'s cache'];
         });
     }
     if (needed.has('unsubscribe')) {

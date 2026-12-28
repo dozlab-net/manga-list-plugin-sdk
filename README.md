@@ -11,7 +11,7 @@ plugin was built against; the host compares majors and refuses a newer minor tha
 A plugin repo takes it as a devDependency pinned to the contract's tag; the host as a dependency, the same way:
 
 ```json
-"@manga-list/plugin-sdk": "git+https://github.com/dozlab-net/manga-list-plugin-sdk.git#v4.11.0"
+"@manga-list/plugin-sdk": "git+https://github.com/dozlab-net/manga-list-plugin-sdk.git#v4.12.0"
 ```
 
 Keep the lockfile's `resolved` URL on `git+https://`: npm may write `git+ssh://`, which a CI runner without SSH keys cannot fetch.
@@ -94,6 +94,14 @@ module.exports = definePlugin({
   shape when present. With two packages of one plugin on disk, the host loads the newest it can load (`packageVersion`,
   then `pluginContractVersion`, then the zip's own time) and sets the other aside. A host before 4.6.0 ignores the
   field, so writing it moves no plugin's `pluginContractVersion`.
+- **The latest chapter (4.12.0, A50, A51).** A plugin whose source says which chapter is the highest it has released
+  declares `watchOptions.latestChapter: true` and answers `latestChapter` in `queryLive`'s data: a number, a decimal
+  kept, or `null` where the source doesn't say. A count of a series' chapters is not one: it runs ahead of the numbers
+  where a series has chapters without one. Where the source has several languages, it is the highest in the language
+  `listChapters` answers when asked for none. If the plugin asks its source for it and that request fails, the live read
+  fails; `null` is never the answer to a failed request. `PluginCardSummary.latestChapter` means the same, and is
+  `null` for a plugin that doesn't declare it. A live read asks the source each time, never the plugin's cache; the
+  conformance suite asks twice and counts. A plugin built against 4.11.x or earlier loads on a 4.12.0 host unchanged.
 - **Each plugin in its own process (4.11.0, A47–A49).** Nothing a plugin writes changes. The host loads none of a
   plugin's code: the module is `require()`d in a process of the plugin's own, which reports the descriptor's
   `pluginName` and the methods on `WrapperClass`, and the host checks that report as it checked the module. The

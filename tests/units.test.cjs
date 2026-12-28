@@ -291,8 +291,8 @@ test('A41 (4.7.0): the settings document 1.1.0 says where its settings show; a 1
     ]);
 });
 
-test('A47–A49 (4.11.0): the contract version is the package version', () => {
-    assert.equal(sdk.PLUGIN_CONTRACT_VERSION, '4.11.0');
+test('the contract version is the package version (4.12.0: A50, A51)', () => {
+    assert.equal(sdk.PLUGIN_CONTRACT_VERSION, '4.12.0');
     assert.equal(sdk.PLUGIN_CONTRACT_VERSION, require('../package.json').version);
 });
 
@@ -322,4 +322,28 @@ test('A42 (4.8.0): the settings document 1.2.0 may give a page its icon and sent
         "card 'b': pageIcon must be a non-empty string",
         "card 'b': pageDescription must be a non-empty string",
     ]);
+});
+
+test('A50 (4.12.0): the latest chapter is answered where it is declared, a number not below 0 or null', () => {
+    const live = (/** @type {any} */ extra) => ({ status: 'ok', data: { pluginEntryId: '1', fetchedAt: '2026-12-28T00:00:00Z', sections: [], ...extra } });
+    const declares = { pluginContractVersion: '4.12.0', watchOptions: { latestChapter: true } };
+    const silent = { pluginContractVersion: '4.12.0' };
+    const older = { pluginContractVersion: '4.8.0' };
+    const problems = (/** @type {any} */ extra, /** @type {any} */ manifest) => sdk.validateResult('queryLive', live(extra), { manifest });
+
+    for (const value of [386, 86.5, 0, null]) assert.deepEqual(problems({ latestChapter: value }, declares), [], String(value));
+    for (const value of ['386', NaN, Infinity, -1]) assert.match(problems({ latestChapter: value }, declares)[0], /not below 0, or null \(A50\)/, String(value));
+    assert.match(problems({}, declares)[0], /'latestChapter' is missing/);
+    assert.deepEqual(problems({}, silent), []);
+    assert.deepEqual(problems({ latestChapter: null }, silent), []);
+    assert.match(problems({ latestChapter: 3 }, silent)[0], /only by a plugin declaring/);
+    assert.deepEqual(problems({ latestChapter: 'x' }, older), [], 'a package built before 4.12.0 is judged as before');
+    assert.deepEqual(sdk.validateResult('queryLive', { status: 'not_found' }, { manifest: /** @type {any} */ (declares) }), []);
+
+    const summary = (/** @type {any} */ latestChapter, /** @type {any} */ manifest) => sdk.validateResult('summarizeEntries',
+        [{ pluginEntryId: '1', success: true, summary: { label: null, status: null, latestChapter, lastUpdated: null } }], { manifest, inputIds: ['1'] });
+    assert.deepEqual(summary(12, declares), []);
+    assert.deepEqual(summary(null, declares), []);
+    assert.deepEqual(summary(12, older), []);
+    assert.match(summary(12, silent)[0], /only by a plugin declaring/);
 });

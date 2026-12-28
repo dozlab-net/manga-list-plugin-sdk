@@ -12,7 +12,7 @@ const manifest = {
     pluginName: 'throwaway',
     displayName: 'Throwaway',
     pluginType: 'tracker',
-    pluginContractVersion: '4.0.0',
+    pluginContractVersion: '4.12.0',
     hostApiVersion: '1.0.0',
     capabilities: [
         'credential',
@@ -31,6 +31,7 @@ const manifest = {
         },
         progressAxes: { pull: ['chapter', 'rating'], push: ['chapter', { axis: 'rating', scale: 'integer' }] },
     },
+    watchOptions: { latestChapter: true },
     searchOptions: { requiresCredential: false },
     retrieveOptions: { requiresCredential: false },
     credentialOptions: { fields: [{ key: 'apiKey', label: 'API key', type: 'password', required: true }] },
@@ -104,7 +105,7 @@ const map = {
     contribution: (s) => ({ pluginEntryId: String(s.id), displayTitle: s.name, syncedAt: new Date(0).toISOString() }),
     /** @param {any} e */
     readingListEntry: (e) => ({
-        pluginEntryId: String(e.id), title: e.name ?? null, canonicalUrl: null, status: e.state ?? null,
+        pluginEntryId: String(e.id), title: e.name ?? null, altTitles: null, canonicalUrl: null, status: e.state ?? null,
         chapter: e.chapter ?? null, rating: e.rating ?? null, volume: null, listId: null, priority: null, lastUpdated: null,
     }),
 };
@@ -147,7 +148,7 @@ const descriptor = defineTrackerPlugin({
         queryLive: async (view, id) => {
             const s = await view.client.series(id);
             if (!s) throw new PluginError('not_found', 'no such series');
-            return { status: 'ok', data: { pluginEntryId: String(id), fetchedAt: new Date(0).toISOString(), sections: [] } };
+            return { status: 'ok', data: { pluginEntryId: String(id), fetchedAt: new Date(0).toISOString(), latestChapter: s.latest ?? null, sections: [] } };
         },
         summarizeEntries: async (view, ids) => perEntry(ids, async (id) => {
             const s = await view.client.series(id);
