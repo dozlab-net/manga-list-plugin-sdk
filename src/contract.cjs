@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * The contract's constants, in one place (contract 4.12.0).
+ * The contract's constants, in one place (contract 4.13.0).
  *
  * The SDK's version IS the contract version (§1 header): a plugin's manifest names the SDK version it was
  * built against in `pluginContractVersion`, and the host compares majors and refuses a newer minor.
@@ -10,7 +10,7 @@
  * constant).
  */
 
-const PLUGIN_CONTRACT_VERSION = '4.12.0';
+const PLUGIN_CONTRACT_VERSION = '4.13.0';
 
 /** A17: the oldest contract an `adapter` package may be built against (its access, filter and own reads changed). */
 const MIN_ADAPTER_CONTRACT_VERSION = '4.1.0';
@@ -18,6 +18,13 @@ const MIN_ADAPTER_CONTRACT_VERSION = '4.1.0';
 const ALT_TITLES_CONTRACT_VERSION = '4.2.0';
 /** A50: from this version a plugin answers a latest chapter only where its manifest declares it reports one. */
 const LATEST_CHAPTER_CONTRACT_VERSION = '4.12.0';
+/** A53: from this version a live read may say when the source itself looked its latest chapter up. */
+const LATEST_CHAPTER_AS_OF_CONTRACT_VERSION = '4.13.0';
+/**
+ * A52: which number a plugin's latest chapter is, the first the one a manifest that doesn't say means: the highest
+ * chapter released at the source, or how many chapters the source says there are.
+ */
+const LATEST_CHAPTER_KINDS = Object.freeze(['release', 'count']);
 /** A41 (4.7.0): settings document 1.1.0, where its settings show in the Settings modal; A42 (4.8.0): 1.2.0, a page's icon and sentence; any 1.x is accepted. */
 const PLUGIN_SETTINGS_CONTRACT_VERSION = '1.2.0';
 
@@ -166,6 +173,8 @@ module.exports = {
     MIN_ADAPTER_CONTRACT_VERSION,
     ALT_TITLES_CONTRACT_VERSION,
     LATEST_CHAPTER_CONTRACT_VERSION,
+    LATEST_CHAPTER_AS_OF_CONTRACT_VERSION,
+    LATEST_CHAPTER_KINDS,
 
     CAPABILITY_CREDENTIAL,
     CAPABILITY_FILE_PATH,

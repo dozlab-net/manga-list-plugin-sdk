@@ -291,8 +291,8 @@ test('A41 (4.7.0): the settings document 1.1.0 says where its settings show; a 1
     ]);
 });
 
-test('the contract version is the package version (4.12.0: A50, A51)', () => {
-    assert.equal(sdk.PLUGIN_CONTRACT_VERSION, '4.12.0');
+test('the contract version is the package version (4.13.0: A52, A53)', () => {
+    assert.equal(sdk.PLUGIN_CONTRACT_VERSION, '4.13.0');
     assert.equal(sdk.PLUGIN_CONTRACT_VERSION, require('../package.json').version);
 });
 
@@ -346,4 +346,20 @@ test('A50 (4.12.0): the latest chapter is answered where it is declared, a numbe
     assert.deepEqual(summary(null, declares), []);
     assert.deepEqual(summary(12, older), []);
     assert.match(summary(12, silent)[0], /only by a plugin declaring/);
+});
+
+test('A53 (4.13.0): when the source looked its latest chapter up is an ISO time with its zone, beside a number only', () => {
+    const declares = { pluginContractVersion: '4.13.0', watchOptions: { latestChapter: true, latestChapterKind: 'count' } };
+    const problems = (/** @type {any} */ extra, /** @type {any} */ manifest = declares) => sdk.validateResult('queryLive',
+        { status: 'ok', data: { pluginEntryId: '1', fetchedAt: '2026-12-29T00:00:00Z', sections: [], ...extra } }, { manifest });
+
+    for (const latestChapterAsOf of ['2026-12-28T20:26:00.000Z', '2026-12-28T20:26:00-06:00', '2026-12-28T20:26Z']) {
+        assert.deepEqual(problems({ latestChapter: 145, latestChapterAsOf }), [], latestChapterAsOf);
+    }
+    assert.deepEqual(problems({ latestChapter: 145 }), [], 'left out, the number is as of the read');
+    for (const latestChapterAsOf of ['2026-12-28 20:26:00', '2026-12-28T20:26:00', '2026-12-28', '2026-13-45T00:00:00Z', 1798000000, null]) {
+        assert.match(problems({ latestChapter: 145, latestChapterAsOf })[0], /ISO date-time with its zone/, String(latestChapterAsOf));
+    }
+    assert.match(problems({ latestChapter: null, latestChapterAsOf: '2026-12-28T20:26:00Z' })[0], /there is no number \(A53\)/);
+    assert.deepEqual(problems({ latestChapter: 145, latestChapterAsOf: 'x' }, { ...declares, pluginContractVersion: '4.12.0' }), [], 'a package built before 4.13.0 is judged as before');
 });

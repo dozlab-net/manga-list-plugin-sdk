@@ -87,9 +87,13 @@ export interface PluginManifest {
   /**
    * `wholeHolding` (a `watch.list` plugin): true where the system's list is the source's whole holding (§1.4, A28).
    * `latestChapter` (a `watch.entry` plugin): true where the live read reports the latest chapter (§1.4, A50).
+   * `latestChapterKind` (with `latestChapter`): which number that is, `release` when left out (§1.4, A52).
    */
-  watchOptions?: { wholeHolding?: boolean; latestChapter?: boolean };
+  watchOptions?: { wholeHolding?: boolean; latestChapter?: boolean; latestChapterKind?: PluginLatestChapterKind };
 }
+
+/** `release`: the highest chapter released at the source; `count`: how many chapters the source says there are (A52). */
+export type PluginLatestChapterKind = 'release' | 'count';
 
 export interface PluginFilePathField {
   /** A setting of the plugin's settings document. */
@@ -483,11 +487,16 @@ export interface PluginLiveData {
   fetchedAt: string;
   sections: PluginLiveSection[];
   /**
-   * The latest chapter: the highest chapter released at the source, a decimal kept, or null where the source doesn't
-   * say. A count of chapters is not one. Present where the manifest declares `watchOptions.latestChapter`, absent
-   * otherwise (§2.6, A50).
+   * The latest chapter, a decimal kept, or null where the source doesn't say: the highest chapter released at the
+   * source, or how many chapters it says there are, as `watchOptions.latestChapterKind` declares (A52). Present where
+   * the manifest declares `watchOptions.latestChapter`, absent otherwise (§2.6, A50).
    */
   latestChapter?: number | null;
+  /**
+   * When the source itself looked `latestChapter` up, an ISO date-time with its zone, from a source that keeps a number
+   * between its own checks. Left out, the number is as of the read. Never without a number (§2.6, A53).
+   */
+  latestChapterAsOf?: string;
 }
 
 export type PluginLiveQueryResult =
