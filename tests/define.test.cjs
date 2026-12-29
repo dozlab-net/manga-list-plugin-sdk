@@ -303,4 +303,8 @@ test('watchOptions.latestChapter is a boolean, and only for a watch.entry plugin
     assert.doesNotThrow(withOptions({ latestChapter: false }));
     assert.throws(withOptions({ latestChapter: 1 }), /latestChapter\?: boolean/);
     assert.throws(withOptions({ latestChapter: true }, ['credential']), /does not declare \(A50\)/);
+    // A52: which number it is, only from a plugin that reports one.
+    for (const latestChapterKind of ['release', 'count']) assert.doesNotThrow(withOptions({ latestChapter: true, latestChapterKind }));
+    for (const latestChapterKind of ['total', true, null, undefined]) assert.throws(withOptions({ latestChapter: true, latestChapterKind }), /one of release, count \(§1\.4, A52\)/, String(latestChapterKind));
+    for (const latestChapter of [false, undefined]) assert.throws(withOptions({ ...(latestChapter === undefined ? {} : { latestChapter }), latestChapterKind: 'count' }), /latestChapter is not true \(A52\)/);
 });

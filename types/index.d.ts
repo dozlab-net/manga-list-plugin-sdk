@@ -12,6 +12,8 @@ export const MIN_ADAPTER_CONTRACT_VERSION: string;
 /** A30: the contract from which a list entry carries `altTitles`. */
 export const ALT_TITLES_CONTRACT_VERSION: string;
 export const LATEST_CHAPTER_CONTRACT_VERSION: string;
+export const LATEST_CHAPTER_AS_OF_CONTRACT_VERSION: string;
+export const LATEST_CHAPTER_KINDS: readonly string[];
 export const KNOWN_CAPABILITIES: readonly string[];
 export const OPERATION_OFFERS: readonly string[];
 export const OFFER_METHODS: Readonly<Record<string, readonly string[]>>;

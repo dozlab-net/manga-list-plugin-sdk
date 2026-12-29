@@ -12,7 +12,7 @@ const manifest = {
     pluginName: 'throwaway',
     displayName: 'Throwaway',
     pluginType: 'tracker',
-    pluginContractVersion: '4.12.0',
+    pluginContractVersion: '4.13.0',
     hostApiVersion: '1.0.0',
     capabilities: [
         'credential',

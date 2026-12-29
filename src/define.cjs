@@ -29,6 +29,7 @@ const {
     CAPABILITY_SUBSCRIBE_REMOVE,
     CAPABILITY_WATCH_ENTRY,
     CAPABILITY_WATCH_LIST,
+    LATEST_CHAPTER_KINDS,
 } = require('./contract.cjs');
 const { PluginError, isPluginError, toPluginError, HOST_CONTRACT_VIOLATION } = require('./errors.cjs');
 const { perEntry } = require('./results.cjs');
@@ -163,7 +164,7 @@ function definePlugin(definition) {
         throw fail(`a plugin declaring '${CAPABILITY_SUBSCRIBE_ADD}' declares '${CAPABILITY_SUBSCRIBE_REMOVE}' (A29)`);
     }
     // A28: whether the system's list is the source's whole holding. A50: whether the live read reports the latest
-    // chapter. Absent is false for both.
+    // chapter. Absent is false for both. A52: which number that is.
     if (manifest.watchOptions !== undefined) {
         const watchOptions = manifest.watchOptions;
         if (!watchOptions || typeof watchOptions !== 'object' || ['wholeHolding', 'latestChapter'].some((k) => k in watchOptions && typeof watchOptions[k] !== 'boolean')) {
@@ -174,6 +175,14 @@ function definePlugin(definition) {
         }
         if (watchOptions.latestChapter === true && !capabilities.includes(CAPABILITY_WATCH_ENTRY)) {
             throw fail(`watchOptions.latestChapter describes the '${CAPABILITY_WATCH_ENTRY}' read, which this plugin does not declare (A50)`);
+        }
+        if ('latestChapterKind' in watchOptions) {
+            if (!LATEST_CHAPTER_KINDS.includes(watchOptions.latestChapterKind)) {
+                throw fail(`watchOptions.latestChapterKind is one of ${LATEST_CHAPTER_KINDS.join(', ')} (§1.4, A52)`);
+            }
+            if (watchOptions.latestChapter !== true) {
+                throw fail(`watchOptions.latestChapterKind says which latest chapter the plugin reports, and watchOptions.latestChapter is not true (A52)`);
+            }
         }
     }
     const filterSchema = manifest.filterSchema && typeof manifest.filterSchema === 'object' ? manifest.filterSchema : null;

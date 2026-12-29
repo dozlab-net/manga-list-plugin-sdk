@@ -8,7 +8,7 @@
  */
 
 const { PLUGIN_ERROR_CODES } = require('./errors.cjs');
-const { ALT_TITLES_CONTRACT_VERSION, LATEST_CHAPTER_CONTRACT_VERSION, SERIES_STATUSES, CONTENT_RATINGS, DISPLAY_TITLE_KINDS } = require('./contract.cjs');
+const { ALT_TITLES_CONTRACT_VERSION, LATEST_CHAPTER_CONTRACT_VERSION, LATEST_CHAPTER_AS_OF_CONTRACT_VERSION, SERIES_STATUSES, CONTENT_RATINGS, DISPLAY_TITLE_KINDS } = require('./contract.cjs');
 
 /** @typedef {{ manifest?: { syncOptions?: any, watchOptions?: { latestChapter?: boolean }, pluginContractVersion?: string } | null, inputIds?: string[] | null }} ValidateOptions */
 
@@ -55,6 +55,25 @@ function latestChapterValue(obj, options, where, problems) {
     }
     if (options && options.manifest && !(options.manifest.watchOptions && options.manifest.watchOptions.latestChapter === true)) {
         problems.push(`${where}: 'latestChapter' is answered only by a plugin declaring watchOptions.latestChapter (A50)`);
+    }
+}
+
+/** An ISO date-time with its zone: a time without one means another moment in each process that reads it. */
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * A53: when the source itself looked its latest chapter up, said only beside a number.
+ * @param {Record<string, unknown>} data
+ * @param {ValidateOptions} options
+ * @param {string[]} problems
+ */
+function latestChapterAsOfValue(data, options, problems) {
+    const value = data.latestChapterAsOf;
+    if (value === undefined || !builtFor(options, LATEST_CHAPTER_AS_OF_CONTRACT_VERSION)) return;
+    if (typeof value !== 'string' || !ISO_DATE_TIME.test(value) || Number.isNaN(Date.parse(value))) {
+        problems.push(`queryLive.data: 'latestChapterAsOf' must be an ISO date-time with its zone, or left out (A53)`);
+    } else if (typeof data.latestChapter !== 'number') {
+        problems.push(`queryLive.data: 'latestChapterAsOf' says when the source looked 'latestChapter' up, and there is no number (A53)`);
     }
 }
 
@@ -641,6 +660,7 @@ const VALIDATORS = {
                 problems.push(`queryLive.data: 'latestChapter' is missing (A50: a plugin declaring it answers a number, or null where the source doesn't say)`);
             }
             latestChapterValue(data, options, 'queryLive.data', problems);
+            latestChapterAsOfValue(data, options, problems);
         }
         if (result.status === 'error' && typeof result.retryable !== 'boolean') {
             problems.push(`queryLive: the error arm carries 'retryable'`);
