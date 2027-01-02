@@ -4,7 +4,7 @@
  */
 
 export * from './plugintypedefs';
-import type { PluginCallContext, PluginModuleDescriptor, PluginSeriesStatus, PluginContentRating, PluginDisplayTitle } from './plugintypedefs';
+import type { PluginCallContext, PluginEntryIdentity, PluginModuleDescriptor, PluginSeriesStatus, PluginContentRating, PluginDisplayTitle } from './plugintypedefs';
 
 export const PLUGIN_CONTRACT_VERSION: string;
 export const PLUGIN_SETTINGS_CONTRACT_VERSION: string;
@@ -14,6 +14,8 @@ export const ALT_TITLES_CONTRACT_VERSION: string;
 export const LATEST_CHAPTER_CONTRACT_VERSION: string;
 export const LATEST_CHAPTER_AS_OF_CONTRACT_VERSION: string;
 export const LATEST_CHAPTER_KINDS: readonly string[];
+/** A56: the contract from which a record may carry `sameAs`. */
+export const SAME_AS_CONTRACT_VERSION: string;
 export const KNOWN_CAPABILITIES: readonly string[];
 export const OPERATION_OFFERS: readonly string[];
 export const OFFER_METHODS: Readonly<Record<string, readonly string[]>>;
@@ -35,6 +37,12 @@ export const RESULT_CAP_MAX: number;
 export const RESULT_CAP_DEFAULT: number;
 /** A36: the plugin's result cap from its settings, within 1–RESULT_CAP_MAX. */
 export function resultCapOf(settings: Record<string, unknown> | null | undefined): number;
+/** What is wrong with a manifest's `searchOptions.namesEntriesOf` or `findsEntriesOf` (A56, A57), or null. */
+export function searchOptionsProblem(manifest: { pluginName?: unknown; capabilities?: unknown; searchOptions?: unknown } | null | undefined): string | null;
+/** A57: the identifiers a search was handed for one source, in its plugin's own form. */
+export function linkedEntryIds(options: { sameAs?: readonly PluginEntryIdentity[] } | null | undefined, pluginName: string): string[];
+/** A58: whether a record of this type is wanted: no types named, no type on the record, or one of the search's words, case aside. */
+export function isTypeWanted(seriesType: unknown, options: { types?: readonly string[] } | null | undefined): boolean;
 export const PLUGIN_ERROR_CODES: readonly string[];
 export const HOST_CONTRACT_VIOLATION: 'host_contract_violation';
 

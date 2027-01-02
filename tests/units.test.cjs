@@ -291,8 +291,8 @@ test('A41 (4.7.0): the settings document 1.1.0 says where its settings show; a 1
     ]);
 });
 
-test('the contract version is the package version (4.13.0: A52, A53)', () => {
-    assert.equal(sdk.PLUGIN_CONTRACT_VERSION, '4.13.0');
+test('the contract version is the package version (4.14.0: A56–A58)', () => {
+    assert.equal(sdk.PLUGIN_CONTRACT_VERSION, '4.14.0');
     assert.equal(sdk.PLUGIN_CONTRACT_VERSION, require('../package.json').version);
 });
 
@@ -362,4 +362,38 @@ test('A53 (4.13.0): when the source looked its latest chapter up is an ISO time 
     }
     assert.match(problems({ latestChapter: null, latestChapterAsOf: '2026-12-28T20:26:00Z' })[0], /there is no number \(A53\)/);
     assert.deepEqual(problems({ latestChapter: 145, latestChapterAsOf: 'x' }, { ...declares, pluginContractVersion: '4.12.0' }), [], 'a package built before 4.13.0 is judged as before');
+});
+
+test('A56 (4.14.0): a record names its entries at the sources the manifest declares, and only those', () => {
+    const manifest = /** @type {any} */ ({ pluginName: 'here', pluginContractVersion: '4.14.0', searchOptions: { namesEntriesOf: ['there'] } });
+    const entry = { pluginName: 'there', pluginEntryId: '42' };
+    /** Each read that carries a record. @param {unknown} sameAs @param {any} [judgedBy] */
+    const problems = (sameAs, judgedBy = manifest) => [
+        sdk.validateResult('search', [{ pluginEntryId: '1', title: 'One', confidence: 1, canonicalUrl: null, detail: { displayTitle: 'One', sameAs } }], { manifest: judgedBy }),
+        sdk.validateResult('lookup', { pluginEntryId: '1', canonicalUrl: null, sameAs }, { manifest: judgedBy }),
+        sdk.validateResult('enrich', [{ pluginEntryId: '1', success: true, contribution: { pluginEntryId: '1', syncedAt: '2027-01-01T00:00:00Z', sameAs } }], { manifest: judgedBy, inputIds: ['1'] }),
+    ];
+    for (const found of problems([entry])) assert.deepEqual(found, []);
+    for (const found of problems(undefined)) assert.deepEqual(found, []);
+    for (const found of problems([])) assert.match(found.join(' '), /absent where the record names none/);
+    for (const found of problems('42')) assert.match(found.join(' '), /a list of \{ pluginName, pluginEntryId \}/);
+    for (const bad of [{ pluginName: 'there' }, { pluginName: 'there', pluginEntryId: 42 }, { pluginName: '', pluginEntryId: '42' }, null]) {
+        for (const found of problems([bad])) assert.match(found.join(' '), /both non-empty strings \(A56\)/);
+    }
+    for (const found of problems([{ ...entry, pluginName: 'elsewhere' }])) assert.match(found.join(' '), /'elsewhere' is not in searchOptions.namesEntriesOf/);
+    for (const found of problems([entry], { ...manifest, searchOptions: undefined })) assert.match(found.join(' '), /not in searchOptions.namesEntriesOf/);
+    for (const found of problems([entry], null)) assert.deepEqual(found, [], 'with no manifest, the shape alone');
+    assert.deepEqual(problems('anything', { pluginName: 'here', pluginContractVersion: '4.13.0' })[1], [], 'a package built before 4.14.0 is judged as before');
+});
+
+test('A57, A58: what a search is handed, read for one source and for one record', () => {
+    const options = { sameAs: [{ pluginName: 'a', pluginEntryId: '1' }, { pluginName: 'b', pluginEntryId: '2' }, { pluginName: 'a', pluginEntryId: '3' }, { pluginName: 'a', pluginEntryId: '1' }] };
+    assert.deepEqual(sdk.linkedEntryIds(options, 'a'), ['1', '3']);
+    assert.deepEqual(sdk.linkedEntryIds(options, 'c'), []);
+    for (const none of [undefined, null, {}, { sameAs: /** @type {any} */ ('1') }]) assert.deepEqual(sdk.linkedEntryIds(none, 'a'), []);
+
+    const wanted = { types: ['Manga', 'Original English Language', 'oel'] };
+    for (const type of ['manga', ' MANGA ', 'OEL', '', undefined, null]) assert.equal(sdk.isTypeWanted(type, wanted), true, String(type));
+    for (const type of ['Novel', 'Artbook']) assert.equal(sdk.isTypeWanted(type, wanted), false, type);
+    for (const none of [undefined, null, {}, { types: [] }, { types: [' '] }]) assert.equal(sdk.isTypeWanted('Novel', none), true);
 });

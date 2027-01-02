@@ -6,13 +6,13 @@
  * The stub source is the axios stub's handler: `sourceHandler(config)`.
  */
 
-const { defineTrackerPlugin, perEntry, PluginError, isPluginError } = require('../../index.cjs');
+const { defineTrackerPlugin, perEntry, PluginError, isPluginError, linkedEntryIds, isTypeWanted } = require('../../index.cjs');
 
 const manifest = {
     pluginName: 'throwaway',
     displayName: 'Throwaway',
     pluginType: 'tracker',
-    pluginContractVersion: '4.13.0',
+    pluginContractVersion: '4.14.0',
     hostApiVersion: '1.0.0',
     capabilities: [
         'credential',
@@ -32,7 +32,7 @@ const manifest = {
         progressAxes: { pull: ['chapter', 'rating'], push: ['chapter', { axis: 'rating', scale: 'integer' }] },
     },
     watchOptions: { latestChapter: true },
-    searchOptions: { requiresCredential: false },
+    searchOptions: { requiresCredential: false, namesEntriesOf: ['elsewhere'], findsEntriesOf: ['elsewhere'] },
     retrieveOptions: { requiresCredential: false },
     credentialOptions: { fields: [{ key: 'apiKey', label: 'API key', type: 'password', required: true }] },
 };
@@ -73,12 +73,18 @@ const auth = {
     },
 };
 
+/** The source writes its neighbour's identifiers as `e-<id>`; the neighbour's own plugin writes `<id>`. */
+const toElsewhere = (/** @type {string} */ id) => `e-${id}`;
+const fromElsewhere = (/** @type {string} */ id) => id.slice(2);
+
 /** L4 — the client: source shapes in, source shapes out. */
 /** @param {{ settings: Record<string, unknown> }} deps */
 function createClient({ settings }) {
     const base = String(settings['api.baseUrl']);
     /** @param {any} view */
     return (view) => ({
+        /** @param {string} q */
+        byElsewhere: async (id) => (await view.http.get(`${base}/elsewhere/${id}`, { endpoint: 'search' })).data.results,
         /** @param {string} q */
         search: async (q) => (await view.http.get(`${base}/series`, { params: { q }, endpoint: 'search', timeoutKind: 'search' })).data.results,
         /** @param {string} id */
@@ -100,7 +106,9 @@ function createClient({ settings }) {
 /** L3b — the mapping: pure. */
 const map = {
     /** @param {any} s */
-    candidate: (s) => ({ pluginEntryId: String(s.id), title: s.name, confidence: 0.9, canonicalUrl: `https://source.invalid/s/${s.id}` }),
+    candidate: (s) => ({ pluginEntryId: String(s.id), title: s.name, confidence: 0.9, canonicalUrl: `https://source.invalid/s/${s.id}`, detail: map.record(s) }),
+    /** @param {any} s */
+    record: (s) => ({ displayTitle: s.name, ...(s.type ? { seriesType: s.type } : {}), ...(s.elsewhere ? { sameAs: [{ pluginName: 'elsewhere', pluginEntryId: fromElsewhere(s.elsewhere) }] } : {}) }),
     /** @param {any} s */
     contribution: (s) => ({ pluginEntryId: String(s.id), displayTitle: s.name, syncedAt: new Date(0).toISOString() }),
     /** @param {any} e */
@@ -116,7 +124,12 @@ const descriptor = defineTrackerPlugin({
     auth,
     createClient,
     methods: {
-        search: async (view, query) => (await view.client.search(query)).map(map.candidate),
+        search: async (view, query, options) => {
+            const [linked] = linkedEntryIds(options, 'elsewhere');
+            const found = linked ? await view.client.byElsewhere(toElsewhere(linked)) : [];
+            const rows = found.length ? found : await view.client.search(query);
+            return rows.filter((/** @type {any} */ s) => isTypeWanted(s.type, options)).map(map.candidate);
+        },
         lookup: async (view, id) => {
             const s = await view.client.series(id);
             return { ...map.contribution(s), canonicalUrl: `https://source.invalid/s/${s.id}` };
@@ -175,7 +188,11 @@ function sourceHandler(config) {
     if (/\/me\//.test(url) && !(config.headers && /Bearer session-good/.test(config.headers.Authorization || ''))) {
         return { status: 401, data: {} };
     }
-    if (url.endsWith('/series')) return { status: 200, data: { results: [{ id: 1, name: 'One' }] } };
+    if (url.endsWith('/series')) {
+        const none = config.params && /no such title/.test(String(config.params.q));
+        return { status: 200, data: { results: none ? [] : [{ id: 1, name: 'One', type: 'manga', elsewhere: 'e-42' }, { id: 2, name: 'One', type: 'novel' }] } };
+    }
+    if (/\/elsewhere\/[^/]+$/.test(url)) return { status: 200, data: { results: url.endsWith('/e-42') ? [{ id: 1, name: 'One', type: 'manga', elsewhere: 'e-42' }] : [] } };
     if (/\/series\/[^/]+\/chapters$/.test(url)) return { status: 200, data: [{ id: 'c1', label: 'Chapter 1' }] };
     if (/\/series\/[^/]+$/.test(url)) return { status: 200, data: { id: url.split('/').pop(), name: 'One', status: 'ongoing', latest: 10 } };
     if (url.endsWith('/me/library')) return { status: 200, data: { entries: [{ id: 1, name: 'One', state: 'reading', chapter: 3, rating: 8 }] } };

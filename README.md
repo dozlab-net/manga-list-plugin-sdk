@@ -11,7 +11,7 @@ plugin was built against; the host compares majors and refuses a newer minor tha
 A plugin repo takes it as a devDependency pinned to the contract's tag; the host as a dependency, the same way:
 
 ```json
-"@manga-list/plugin-sdk": "git+https://github.com/dozlab-net/manga-list-plugin-sdk.git#v4.13.0"
+"@manga-list/plugin-sdk": "git+https://github.com/dozlab-net/manga-list-plugin-sdk.git#v4.14.0"
 ```
 
 Keep the lockfile's `resolved` URL on `git+https://`: npm may write `git+ssh://`, which a CI runner without SSH keys cannot fetch.
@@ -94,6 +94,19 @@ module.exports = definePlugin({
   shape when present. With two packages of one plugin on disk, the host loads the newest it can load (`packageVersion`,
   then `pluginContractVersion`, then the zip's own time) and sets the other aside. A host before 4.6.0 ignores the
   field, so writing it moves no plugin's `pluginContractVersion`.
+- **The same series at other sources, and the types wanted (4.14.0, A56–A58).** A plugin whose source's records say which
+  series they are at another source declares those sources' plugins in `searchOptions.namesEntriesOf` and answers
+  `sameAs: [{ pluginName, pluginEntryId }]` in a candidate's `detail`, in `lookup` and in `enrich`'s contribution: the
+  identifier as that source's own plugin writes it, translated from your site's form, and left out where it can't be.
+  Absent where a record names none, never `[]`.
+  A search may be handed `options.sameAs`, the entries the title is already linked to: `linkedEntryIds(options,
+  pluginName)` gives those of one source. Always answer a record that names one of them, whatever your own filter would
+  drop. A plugin whose source can look a series up by such an identifier declares it in `searchOptions.findsEntriesOf`,
+  and asks that before the name and before any answer it keeps for the name.
+  A search may also be handed `options.types`, the series types wanted: `isTypeWanted(seriesType, options)` says whether a
+  record is one. A record of another type never takes the place of one wanted; answer those, if at all, after them and
+  counted apart. The conformance suite checks each against your fixture, so give it a record that names an entry at every
+  source you declare. A plugin built against 4.13.x or earlier loads on a 4.14.0 host unchanged.
 - **A count of chapters, and when the source looked (4.13.0, A52, A53).** A plugin whose source says how many chapters a
   series has, and not which is the highest, declares `watchOptions.latestChapterKind: 'count'` beside
   `latestChapter: true` and answers the count in `latestChapter`; Manga List words it as a count. Left out, the kind is
@@ -176,7 +189,8 @@ const { runConformance, createStubAxios, createStubContext, callContext } = requ
 `runConformance({ WrapperClass, manifest, descriptor, initOptions, axios, context, credentials })` runs the
 contract cases against a loaded `WrapperClass` — built by the SDK or by hand — and returns `{ passed, failed,
 skipped }`. The cases that read what a source answers (4.4.0: `allHits` answers at least the filtered hits and at
-most the cap; every candidate resolves by `lookup`) run against the plugin's own source fixture (`source` or
+most the cap; every candidate resolves by `lookup`; 4.14.0: each declared source is named by a record, a record naming a
+linked entry is answered, a series is found by its identifier, a wanted type is answered) run against the plugin's own source fixture (`source` or
 `axios`, or a `file-path` plugin's grant); against the generic source, which answers nothing, they are `skipped`.
 For a `file-path` plugin, `credentials` are two path grants over fixture files, and the adapter cases run: the
 grant required on every call, an unreadable source never answered empty, an unknown summary entry `not_found`,
