@@ -10,6 +10,7 @@ const { definePlugin, defineTrackerPlugin, defineAdapterPlugin } = require('./sr
 const { PluginError, isPluginError, toPluginError, PLUGIN_ERROR_CODES, HOST_CONTRACT_VIOLATION, PLUGIN_ERROR_BRAND } = require('./src/errors.cjs');
 const { perEntry, notFoundEntry, markCached } = require('./src/results.cjs');
 const { validateResult, VALIDATED_METHODS } = require('./src/validators.cjs');
+const { searchOptionsProblem, linkedEntryIds, isTypeWanted } = require('./src/search.cjs');
 const { createSettingsClass, assertSettingsDocument, checkSettingsPlacement } = require('./src/settings.cjs');
 
 module.exports = {
@@ -28,6 +29,9 @@ module.exports = {
     markCached,
     validateResult,
     VALIDATED_METHODS,
+    searchOptionsProblem,
+    linkedEntryIds,
+    isTypeWanted,
     createSettingsClass,
     assertSettingsDocument,
     checkSettingsPlacement,

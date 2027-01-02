@@ -8,9 +8,9 @@
  */
 
 const { PLUGIN_ERROR_CODES } = require('./errors.cjs');
-const { ALT_TITLES_CONTRACT_VERSION, LATEST_CHAPTER_CONTRACT_VERSION, LATEST_CHAPTER_AS_OF_CONTRACT_VERSION, SERIES_STATUSES, CONTENT_RATINGS, DISPLAY_TITLE_KINDS } = require('./contract.cjs');
+const { ALT_TITLES_CONTRACT_VERSION, LATEST_CHAPTER_CONTRACT_VERSION, LATEST_CHAPTER_AS_OF_CONTRACT_VERSION, SAME_AS_CONTRACT_VERSION, SERIES_STATUSES, CONTENT_RATINGS, DISPLAY_TITLE_KINDS } = require('./contract.cjs');
 
-/** @typedef {{ manifest?: { syncOptions?: any, watchOptions?: { latestChapter?: boolean }, pluginContractVersion?: string } | null, inputIds?: string[] | null }} ValidateOptions */
+/** @typedef {{ manifest?: { pluginName?: string, syncOptions?: any, watchOptions?: { latestChapter?: boolean }, searchOptions?: { namesEntriesOf?: string[] }, pluginContractVersion?: string } | null, inputIds?: string[] | null }} ValidateOptions */
 
 /**
  * Whether the package was built for contract `minimum` or later. With no manifest, the current contract's rule.
@@ -421,6 +421,33 @@ function entryDisplay(display, where, problems) {
 }
 
 /**
+ * A56 (4.14.0): what a record says it is at other sources, `{ pluginName, pluginEntryId }` each. Absent where it names
+ * none, never empty; only the sources the manifest declares in `searchOptions.namesEntriesOf`, which is known only
+ * with the manifest.
+ * @param {unknown} value
+ * @param {ValidateOptions} options
+ * @param {string} where
+ * @param {string[]} problems
+ */
+function sameAs(value, options, where, problems) {
+    if (value === undefined || !builtFor(options, SAME_AS_CONTRACT_VERSION)) return;
+    if (!Array.isArray(value) || !value.length) {
+        problems.push(`${where}: a list of { pluginName, pluginEntryId }, absent where the record names none (A56)`);
+        return;
+    }
+    const manifest = options ? options.manifest : null;
+    const declared = manifest && manifest.searchOptions && Array.isArray(manifest.searchOptions.namesEntriesOf) ? manifest.searchOptions.namesEntriesOf : [];
+    value.forEach((item, index) => {
+        const at = `${where}[${index}]`;
+        if (!isRecord(item) || ['pluginName', 'pluginEntryId'].some((key) => typeof item[key] !== 'string' || item[key] === '')) {
+            problems.push(`${at}: must be { pluginName, pluginEntryId }, both non-empty strings (A56)`);
+        } else if (manifest && !declared.includes(/** @type {string} */ (item.pluginName))) {
+            problems.push(`${at}: '${String(item.pluginName)}' is not in searchOptions.namesEntriesOf (A56)`);
+        }
+    });
+}
+
+/**
  * The contribution's descriptive fields, where present, each its §2.6 type.
  * @param {Record<string, unknown>} rec
  * @param {string} where
@@ -441,10 +468,11 @@ function descriptiveFields(rec, where, problems) {
 /**
  * A32: `PluginEntryRecord`, a candidate's `detail`.
  * @param {unknown} detail
+ * @param {ValidateOptions} options
  * @param {string} where
  * @param {string[]} problems
  */
-function entryRecord(detail, where, problems) {
+function entryRecord(detail, options, where, problems) {
     if (!isRecord(detail)) {
         problems.push(`${where}: must be a PluginEntryRecord object`);
         return;
@@ -454,6 +482,7 @@ function entryRecord(detail, where, problems) {
     }
     heldKeys(detail, where, problems);
     descriptiveFields(detail, where, problems);
+    sameAs(detail.sameAs, options, `${where}.sameAs`, problems);
     if (detail.display !== undefined && detail.display !== null) entryDisplay(detail.display, `${where}.display`, problems);
 }
 
@@ -471,7 +500,7 @@ const VALIDATORS = {
         return typeof result === 'boolean' ? [] : ['testCredentials: must resolve to a boolean'];
     },
 
-    search(result) {
+    search(result, options) {
         if (!Array.isArray(result)) {
             return ['search: must return PluginMatchCandidate[]'];
         }
@@ -501,12 +530,12 @@ const VALIDATORS = {
                 problems.push(`${where}: 'altTitles' must be string[] when present`);
             }
             // A32 (4.4.0): the record as far as the search response holds it.
-            if (c.detail !== undefined) entryRecord(c.detail, `${where}.detail`, problems);
+            if (c.detail !== undefined) entryRecord(c.detail, options, `${where}.detail`, problems);
         });
         return problems;
     },
 
-    lookup(result) {
+    lookup(result, options) {
         if (!isRecord(result)) {
             return ['lookup: must return a PluginEntryDetail object'];
         }
@@ -517,6 +546,7 @@ const VALIDATORS = {
         seriesStatus(result.seriesStatus, 'lookup.seriesStatus', problems);
         // A33 (4.4.0): everything the source holds for the entry.
         if (result.display !== undefined) entryDisplay(result.display, 'lookup.display', problems);
+        sameAs(result.sameAs, options, 'lookup.sameAs', problems);
         return problems;
     },
 
@@ -534,6 +564,7 @@ const VALIDATORS = {
             if (c.fetchedAt !== undefined && typeof c.fetchedAt !== 'string') {
                 problems.push(`${where}.contribution: 'fetchedAt' must be an ISO string when present`);
             }
+            sameAs(c.sameAs, options, `${where}.contribution.sameAs`, problems);
         });
     },
 

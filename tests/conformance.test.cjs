@@ -35,6 +35,10 @@ test('the throwaway definition, every tracker offer bound, passes every case wit
         'F11.cache-keys-name-the-scope',
         'A35.allHits-answers-at-least-the-filtered-hits-and-at-most-the-cap',
         'A38.every-candidate-resolves-by-lookup',
+        'A56.a-record-names-its-entry-at-elsewhere',
+        'A57.a-record-that-names-a-linked-entry-is-answered',
+        'A57.a-series-is-found-by-its-elsewhere-identifier',
+        'A58.a-wanted-type-is-answered',
     ]) {
         assert.ok(report.passed.includes(id), `ran and passed ${id}`);
     }
@@ -208,4 +212,30 @@ test('A42 (4.8.0): a page icon or sentence that is not a non-empty string fails 
     assert.ok(good.passed.includes('A41.settingsPlacement'));
     const bad = await run({ pageIcon: '', pageDescription: 42 });
     assert.ok(bad.failed.some((f) => f.id === 'A41.settingsPlacement'));
+});
+
+/** 4.14.0's search cases: a search that drops what it is handed, and answers by the name alone. */
+class Forgetful {
+    static async init() { return new Forgetful(); }
+    async initialize() { return { status: 'ok' }; }
+    async getStatus() { return { status: 'ok' }; }
+    /** @param {string} query @param {{ sameAs?: unknown[], types?: string[] } | undefined} options @param {unknown} ctx */
+    async search(query, options, ctx) {
+        if (!ctx) throw new PluginError('host_contract_violation', 'no callContext');
+        if (/no such title/.test(query) || (options && (options.sameAs || options.types))) return [];
+        return [{ pluginEntryId: '1', title: 'One', confidence: 1, canonicalUrl: null, detail: { seriesType: 'manga', sameAs: [{ pluginName: 'there', pluginEntryId: '42' }] } }];
+    }
+}
+
+test('A56–A58: a source declared and never named, a linked entry left out, an identifier not looked up and a wanted type dropped each fail their case', async () => {
+    const manifest = { pluginName: 'forgetful', pluginContractVersion: '4.14.0', capabilities: ['search.query'], searchOptions: { namesEntriesOf: ['there', 'nowhere'], findsEntriesOf: ['there'] } };
+    const report = await runConformance({ WrapperClass: Forgetful, manifest, source: () => ({ status: 200, data: {} }) });
+    const failed = failedIds(report);
+    for (const id of ['A56.a-record-names-its-entry-at-nowhere', 'A57.a-record-that-names-a-linked-entry-is-answered', 'A57.a-series-is-found-by-its-there-identifier', 'A58.a-wanted-type-is-answered']) {
+        assert.ok(failed.includes(id), `${id} in ${failed.join(', ')}`);
+    }
+    assert.ok(report.passed.includes('A56.a-record-names-its-entry-at-there'));
+
+    const generic = await runConformance({ WrapperClass: Forgetful, manifest });
+    assert.ok(generic.skipped.some((id) => id.startsWith('A56.')) && generic.skipped.some((id) => id.startsWith('A57.')) && generic.skipped.some((id) => id.startsWith('A58.')), 'the generic source answers nothing: skipped, never passed');
 });

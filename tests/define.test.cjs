@@ -308,3 +308,20 @@ test('watchOptions.latestChapter is a boolean, and only for a watch.entry plugin
     for (const latestChapterKind of ['total', true, null, undefined]) assert.throws(withOptions({ latestChapter: true, latestChapterKind }), /one of release, count \(§1\.4, A52\)/, String(latestChapterKind));
     for (const latestChapter of [false, undefined]) assert.throws(withOptions({ ...(latestChapter === undefined ? {} : { latestChapter }), latestChapterKind: 'count' }), /latestChapter is not true \(A52\)/);
 });
+
+test('searchOptions.namesEntriesOf and findsEntriesOf are lists of other plugins, once each (A56, A57)', () => {
+    const withOptions = (/** @type {any} */ searchOptions, /** @type {string[]} */ capabilities = ['credential', 'search.query']) => {
+        const def = minimalDefinition();
+        def.manifest = { ...def.manifest, capabilities, searchOptions };
+        /** @type {any} */ (def).methods = capabilities.includes('search.query') ? { search: async () => [] } : {};
+        return () => defineTrackerPlugin(/** @type {any} */ (def));
+    };
+    assert.doesNotThrow(withOptions(undefined));
+    for (const field of ['namesEntriesOf', 'findsEntriesOf']) {
+        for (const names of [[], ['other'], ['other', 'another']]) assert.doesNotThrow(withOptions({ requiresCredential: false, [field]: names }));
+        for (const names of ['other', [''], [7], ['other', 'other'], null]) assert.throws(withOptions({ [field]: names }), /is a list of plugin names, each once/, JSON.stringify(names));
+        assert.throws(withOptions({ [field]: [minimalDefinition().manifest.pluginName] }), /names the plugin itself/);
+        assert.throws(withOptions({ [field]: ['other'] }, ['credential']), /does not declare \(A5[67]\)/);
+    }
+    for (const bad of [null, [], 'x']) assert.throws(withOptions(bad), /searchOptions is \{/);
+});

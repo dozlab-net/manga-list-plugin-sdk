@@ -13,6 +13,7 @@
 const path = require('path');
 const { OFFER_METHODS, OWN_READ_METHODS, HOST_READING_STATUSES, RESULT_CAP_MAX } = require('../src/contract.cjs');
 const { validateResult } = require('../src/validators.cjs');
+const { isTypeWanted } = require('../src/search.cjs');
 const { assertSettingsDocument, checkSettingsPlacement } = require('../src/settings.cjs');
 const { isPluginError, HOST_CONTRACT_VIOLATION } = require('../src/errors.cjs');
 
@@ -465,8 +466,9 @@ async function runConformance(options) {
             if (method === 'queryFilter' && result && /** @type {any} */ (result).applicable === false) {
                 return [`queryFilter: the default spec names a filterSchema field, yet the answer is not applicable`];
             }
-            // The two watching reads are judged by what the manifest declares (A50), whatever its vocabulary.
-            const judged = method === 'queryLive' || method === 'summarizeEntries'
+            // The two watching reads are judged by what the manifest declares (A50), and so are the reads that may name
+            // entries at other sources (A56), whatever its vocabulary.
+            const judged = ['queryLive', 'summarizeEntries', 'search', 'lookup', 'enrich'].includes(method)
                 || (manifest.syncOptions && manifest.syncOptions.statusVocabulary && manifest.syncOptions.statusVocabulary.pull);
             return validateResult(method, result, { manifest: judged ? /** @type {any} */ (manifest) : null, inputIds: inputIdsOf(args) });
         });
@@ -713,6 +715,70 @@ async function runConformance(options) {
                     }
                 }
                 return problems;
+            });
+        }
+    }
+
+    // ── entries at other sources, and the types wanted (4.14.0: A56–A58) ───────
+    const declares = /** @type {{ namesEntriesOf?: string[], findsEntriesOf?: string[] }} */ (manifest.searchOptions || {});
+    /** What the plugin's own fixture names, by its records. @type {Array<{ pluginName: string, pluginEntryId: string }>} */
+    const named = [
+        ...(Array.isArray(results.search) ? results.search.map((/** @type {any} */ c) => c && c.detail) : []),
+        results.lookup,
+        ...(Array.isArray(results.enrich) ? results.enrich.map((/** @type {any} */ r) => r && r.contribution) : []),
+    ].flatMap((/** @type {any} */ record) => (record && Array.isArray(record.sameAs) ? record.sameAs : []));
+    /** @param {unknown} answer @param {{ pluginName: string, pluginEntryId: string }} identity */
+    const answersIdentity = (answer, identity) => Array.isArray(answer) && answer.some((c) => c && c.detail && Array.isArray(c.detail.sameAs)
+        && c.detail.sameAs.some((/** @type {any} */ i) => i.pluginName === identity.pluginName && i.pluginEntryId === identity.pluginEntryId));
+    for (const source of declares.namesEntriesOf || []) {
+        const id = `A56.a-record-names-its-entry-at-${source}`;
+        if (!ownSource) {
+            skipped.push(id);
+        } else {
+            await check(id, 'behaviour', 'A56', () => (named.some((i) => i.pluginName === source)
+                ? [] : [`searchOptions.namesEntriesOf declares '${source}', and no record of the source fixture names an entry there`]));
+        }
+    }
+    if (needed.has('search')) {
+        const [query] = inputs.search || ['a title'];
+        const answered = /** @type {any[]} */ (Array.isArray(results.search) ? results.search : []);
+        const carrying = answered.find((c) => c && c.detail && Array.isArray(c.detail.sameAs) && c.detail.sameAs.length);
+        if ((declares.namesEntriesOf || []).length) {
+            const id = 'A57.a-record-that-names-a-linked-entry-is-answered';
+            if (!ownSource || !carrying) {
+                skipped.push(id);
+            } else {
+                await check(id, 'behaviour', 'A57', async () => {
+                    const identity = carrying.detail.sameAs[0];
+                    const out = await invoke('search', [query, { sameAs: [identity] }], makeContext());
+                    return answersIdentity(out, identity) ? [] : [`the record naming '${identity.pluginEntryId}' at '${identity.pluginName}' was left out of the search handed that entry`];
+                });
+            }
+        }
+        for (const source of declares.findsEntriesOf || []) {
+            const id = `A57.a-series-is-found-by-its-${source}-identifier`;
+            const identity = named.find((i) => i.pluginName === source);
+            if (!ownSource || !identity) {
+                skipped.push(id);
+            } else {
+                await check(id, 'behaviour', 'A57', async () => {
+                    const out = await invoke('search', ['__conformance no such title__', { sameAs: [identity] }], makeContext());
+                    return answersIdentity(out, identity) ? [] : [`searchOptions.findsEntriesOf declares '${source}', and a search handed its entry '${identity.pluginEntryId}' did not answer the series that names it`];
+                });
+            }
+        }
+        const typed = answered.find((c) => c && c.detail && typeof c.detail.seriesType === 'string');
+        const id = 'A58.a-wanted-type-is-answered';
+        if (!ownSource) {
+            skipped.push(id);
+        } else if (typed) { // a source whose answers carry no type has none to ask for
+            await check(id, 'behaviour', 'A58', async () => {
+                const wanted = [typed.detail.seriesType.toUpperCase()];
+                const out = await invoke('search', [query, { types: wanted }], makeContext());
+                const kept = (/** @type {any} */ c) => c && c.detail && isTypeWanted(c.detail.seriesType, { types: wanted });
+                const ids = new Set((Array.isArray(out) ? out : []).map((c) => c && c.pluginEntryId));
+                return answered.filter(kept).filter((c) => !ids.has(c.pluginEntryId))
+                    .map((c) => `'${c.pluginEntryId}', a ${c.detail.seriesType}, is answered without types and not with its own type wanted`);
             });
         }
     }

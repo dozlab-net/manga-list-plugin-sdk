@@ -33,6 +33,7 @@ const {
 } = require('./contract.cjs');
 const { PluginError, isPluginError, toPluginError, HOST_CONTRACT_VIOLATION } = require('./errors.cjs');
 const { perEntry } = require('./results.cjs');
+const { searchOptionsProblem } = require('./search.cjs');
 const { createHttpRuntime } = require('./http.cjs');
 const { createScopedCache } = require('./cache.cjs');
 const { createSettingsClass } = require('./settings.cjs');
@@ -184,6 +185,11 @@ function definePlugin(definition) {
                 throw fail(`watchOptions.latestChapterKind says which latest chapter the plugin reports, and watchOptions.latestChapter is not true (A52)`);
             }
         }
+    }
+    // A56, A57: the sources whose entries this one's records name, and those it finds a series by.
+    const searchProblem = searchOptionsProblem(manifest);
+    if (searchProblem) {
+        throw fail(searchProblem);
     }
     const filterSchema = manifest.filterSchema && typeof manifest.filterSchema === 'object' ? manifest.filterSchema : null;
     if (capabilities.includes('filterable') && (!filterSchema || !Object.keys(filterSchema).length)) {

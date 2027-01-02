@@ -76,7 +76,12 @@ export interface PluginManifest {
   iconPath?: string;
   syncOptions?: PluginSyncOptions;
   retrieveOptions?: { requiresCredential: boolean };
-  searchOptions?: { requiresCredential: boolean };
+  /**
+   * `requiresCredential`: whether the source's search needs a credential (§2.3). `namesEntriesOf` (4.14.0, A56): the
+   * plugins whose entries this source's records name. `findsEntriesOf` (A57): those by whose identifiers it finds a
+   * series. Each a `pluginName`, never the plugin's own.
+   */
+  searchOptions?: { requiresCredential?: boolean; namesEntriesOf?: string[]; findsEntriesOf?: string[] };
   credentialOptions?: { fields: PluginCredentialField[] };
   /** A `file-path` plugin: the settings that make up its path grant (§1.4, A19). */
   filePathOptions?: { fields: PluginFilePathField[] };
@@ -150,10 +155,21 @@ export interface PluginEntryError {
 /**
  * `search(query, options?)`'s options. `refresh` (A31) answers from the source, never the plugin's cache; `allHits`
  * (A35, 4.4.0) answers every hit the plugin finds, its own filtering of hits skipped, at most its result cap (A36).
+ * `sameAs` (A57, 4.14.0) is the entries the title is already linked to at other sources: a record that names one is
+ * always answered, and a plugin that can find a series by one does that before it asks the name. `types` (A58, 4.14.0)
+ * is the series types wanted, every word for each: a record of another type never takes the place of one wanted.
  */
 export interface PluginSearchOptions {
   refresh?: boolean;
   allHits?: boolean;
+  sameAs?: PluginEntryIdentity[];
+  types?: string[];
+}
+
+/** One entry at another source (§2.6, A56): its plugin's `pluginName`, and its identifier as that plugin writes it. */
+export interface PluginEntryIdentity {
+  pluginName: string;
+  pluginEntryId: string;
 }
 
 /**
@@ -197,6 +213,8 @@ export interface PluginLinkContribution {
   seriesType?: string;
   publishers?: PluginContributor[];
   sourceLinks?: PluginSourceLink[];
+  /** A56 (4.14.0): the entries the source's record says it is at other sources; absent where it names none. */
+  sameAs?: PluginEntryIdentity[];
   syncedAt: string;
   syncIntervalHint?: number;
   /** A31 (4.3.0): set by a plugin that answered from its own cache. Both absent: the answer is live. */
